@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShotSpot · Find great photo locations</title>
+  <meta name="description" content="ShotSpot: photographers pin, share and discover great photo locations on a map.">
+  <meta name="theme-color" content="#2b44c4">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/vendor/leaflet/leaflet.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="#/" aria-label="ShotSpot home">
+        <svg class="brand__logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <path d="M16 2C9.9 2 5 6.9 5 13c0 8.3 11 17 11 17s11-8.7 11-17C27 6.9 22.1 2 16 2z" fill="currentColor"/>
+          <circle cx="16" cy="13" r="5.2" fill="#fff"/>
+          <circle cx="16" cy="13" r="2.6" fill="currentColor"/>
+        </svg>
+        <span>ShotSpot</span>
+      </a>
+
+      <button class="nav-toggle icon-btn" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+
+      <nav id="primary-nav" class="primary-nav" aria-label="Main">
+        <ul class="primary-nav__list">
+          <li><a href="#/" class="nav-link" data-nav="map">Map</a></li>
+          <li><button type="button" class="nav-link" data-action="add-spot">Add Spot</button></li>
+          <li><a href="#/favorites" class="nav-link" data-nav="favorites">Favorites</a></li>
+          <li><a href="#/profile" class="nav-link" data-nav="profile">Profile</a></li>
+          <li data-admin-only hidden><a href="#/admin" class="nav-link" data-nav="admin">Admin</a></li>
+          <li data-guest-only><button type="button" class="btn btn--ghost" data-action="open-login">Log in</button></li>
+          <li data-guest-only><button type="button" class="btn btn--primary" data-action="open-register">Sign up</button></li>
+          <li data-auth-only hidden class="nav-user">
+            <span class="nav-user__name" id="nav-username"></span>
+            <button type="button" class="btn btn--ghost" data-action="logout">Log out</button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+    <div class="global-loader" id="global-loader" hidden><span class="visually-hidden">Loading…</span></div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Map + list/detail view -->
+    <section id="view-map" class="view view-map" data-tab="map" aria-label="Explore spots">
+      <h1 class="visually-hidden">Explore photo spots</h1>
+      <div class="mobile-tabs" role="group" aria-label="Choose view">
+        <button type="button" id="tab-map" aria-controls="map-pane" aria-pressed="true" data-action="mobile-tab" data-tab="map">Map</button>
+        <button type="button" id="tab-list" aria-controls="side-pane" aria-pressed="false" data-action="mobile-tab" data-tab="list">List</button>
+      </div>
+
+      <div class="map-pane" id="map-pane">
+        <div id="map" class="map" role="region" aria-label="Map of photo spots. Use arrow keys to pan and plus or minus to zoom."></div>
+
+        <div class="pick-banner" id="pick-banner" hidden>
+          <p class="pick-banner__text" id="pick-banner-text">Click the map where the spot is.</p>
+          <div class="pick-banner__actions">
+            <button type="button" class="btn btn--small btn--secondary" data-action="pick-my-location">Use my location</button>
+            <button type="button" class="btn btn--small btn--secondary" data-action="pick-center">Use map center</button>
+            <button type="button" class="btn btn--small btn--ghost" data-action="pick-cancel">Cancel</button>
+          </div>
+        </div>
+        <div class="map-crosshair" id="map-crosshair" hidden aria-hidden="true"></div>
+
+        <div class="map-overlay" id="map-empty" hidden>
+          <div class="map-overlay__card">
+            <p class="map-overlay__title">No spots on the map yet</p>
+            <p class="map-overlay__text">Know a great place to shoot? Pin it for everyone.</p>
+            <button type="button" class="btn btn--primary" data-action="add-spot">Add the first spot</button>
+          </div>
+        </div>
+        <div class="map-overlay map-overlay--error" id="map-error" hidden>
+          <div class="map-overlay__card">
+            <p class="map-overlay__title">The map couldn't load</p>
+            <p class="map-overlay__text">You can still browse spots in the list. Try refreshing the page.</p>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side-pane" id="side-pane" aria-label="Spots list and details">
+        <div class="list-panel" id="list-panel">
+          <form class="filters" id="filters" role="search" aria-label="Search and filter spots">
+            <div class="field field--search">
+              <label for="search-input" class="visually-hidden">Search spots</label>
+              <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input type="search" id="search-input" name="q" placeholder="Search titles and descriptions" maxlength="100" autocomplete="off">
+            </div>
+            <fieldset class="tag-filter">
+              <legend class="tag-filter__legend">Filter by tag <span class="muted">(shows spots with any selected tag)</span></legend>
+              <div class="chip-row" id="tag-filter"></div>
+            </fieldset>
+            <div class="filters__row">
+              <div class="field field--inline">
+                <label for="sort-select">Sort</label>
+                <select id="sort-select" name="sort">
+                  <option value="newest">Newest</option>
+                  <option value="rating">Top rated</option>
+                  <option value="title">Title A–Z</option>
+                  <option value="oldest">Oldest</option>
+                  <option value="distance" disabled>Nearest</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn--secondary btn--small" id="near-me-btn" data-action="near-me" aria-pressed="false">
+                <svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+                <span>Near me</span>
+              </button>
+            </div>
+          </form>
+          <div class="list-header">
+            <h2 class="list-header__title" id="results-count" aria-live="polite">Spots</h2>
+            <button type="button" class="link-btn" data-action="clear-filters" id="clear-filters" hidden>Clear filters</button>
+          </div>
+          <div id="spot-list" class="spot-list"></div>
+        </div>
+
+        <div class="detail-panel" id="detail-panel" hidden tabindex="-1" aria-live="polite"></div>
+      </aside>
+    </section>
+
+    <!-- Favorites, profile, admin and not-found pages render here -->
+    <section id="view-page" class="view view-page" hidden aria-live="polite"></section>
+  </main>
+
+  <!-- Log in / Sign up dialog -->
+  <dialog class="dialog" id="auth-dialog" aria-labelledby="auth-title">
+    <form class="dialog__body form" id="auth-form" novalidate>
+      <div class="dialog__header">
+        <h2 id="auth-title">Log in</h2>
+        <button type="button" class="icon-btn" data-action="close-dialog" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="notice" id="auth-notice" hidden></p>
+      <div class="field">
+        <label for="auth-username">Username</label>
+        <input id="auth-username" name="username" type="text" autocomplete="username" required minlength="3" maxlength="25" pattern="[A-Za-z0-9_]{3,25}" aria-describedby="auth-username-hint" spellcheck="false" autocapitalize="off">
+        <p class="hint" id="auth-username-hint">3–25 characters: letters, numbers and underscores.</p>
+      </div>
+      <div class="field">
+        <label for="auth-password">Password</label>
+        <input id="auth-password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="64" aria-describedby="auth-password-hint">
+        <p class="hint" id="auth-password-hint">8–64 characters.</p>
+      </div>
+      <p class="form-error" id="auth-error" role="alert" hidden></p>
+      <button type="submit" class="btn btn--primary btn--block" id="auth-submit">Log in</button>
+      <p class="dialog__switch">
+        <span id="auth-switch-text">New to ShotSpot?</span>
+        <button type="button" class="link-btn" data-action="auth-switch" id="auth-switch-btn">Create an account</button>
+      </p>
+    </form>
+  </dialog>
+
+  <!-- Create / edit spot dialog -->
+  <dialog class="dialog dialog--wide" id="spot-dialog" aria-labelledby="spot-form-title">
+    <form class="dialog__body form" id="spot-form" novalidate>
+      <div class="dialog__header">
+        <h2 id="spot-form-title">Add a spot</h2>
+        <button type="button" class="icon-btn" data-action="close-dialog" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="field">
+        <span class="label" id="spot-location-label">Location</span>
+        <div class="location-box" aria-labelledby="spot-location-label">
+          <p class="location-box__coords" id="spot-location-text">No location chosen yet.</p>
+          <div class="location-box__actions">
+            <button type="button" class="btn btn--small btn--secondary" data-action="form-pick-location">Choose on map</button>
+            <button type="button" class="btn btn--small btn--secondary" data-action="form-my-location">Use my location</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="spot-title">Title <span class="req" aria-hidden="true">*</span></label>
+        <input id="spot-title" name="title" type="text" required maxlength="80" autocomplete="off" data-counter="spot-title-count">
+        <p class="hint hint--counter" id="spot-title-count" aria-live="polite">0 / 80</p>
+      </div>
+
+      <div class="field">
+        <label for="spot-description">Description</label>
+        <textarea id="spot-description" name="description" rows="4" maxlength="1000" data-counter="spot-description-count" aria-describedby="spot-description-hint"></textarea>
+        <p class="hint hint--counter"><span id="spot-description-hint">Best time to visit, access, lens tips…</span> <span id="spot-description-count" aria-live="polite">0 / 1000</span></p>
+      </div>
+
+      <fieldset class="field">
+        <legend class="label">Tags</legend>
+        <div class="chip-row" id="spot-tags"></div>
+      </fieldset>
+
+      <div class="field">
+        <label for="spot-photo">Photo <span class="muted">(JPEG, PNG or WebP, up to 5 MB)</span></label>
+        <input id="spot-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="spot-photo-hint">
+        <p class="hint" id="spot-photo-hint">Location data (GPS) and other metadata are removed from your photo automatically.</p>
+        <div class="photo-preview" id="photo-preview" hidden>
+          <img id="photo-preview-img" alt="Preview of the selected photo">
+          <button type="button" class="btn btn--small btn--ghost" data-action="remove-photo">Remove photo</button>
+        </div>
+      </div>
+
+      <p class="form-error" id="spot-error" role="alert" hidden></p>
+      <div class="dialog__actions">
+        <button type="button" class="btn btn--ghost" data-action="close-dialog">Cancel</button>
+        <button type="submit" class="btn btn--primary" id="spot-submit">Publish spot</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirmation dialog -->
+  <dialog class="dialog dialog--narrow" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <div class="dialog__body">
+      <h2 id="confirm-title">Are you sure?</h2>
+      <p id="confirm-message"></p>
+      <div class="dialog__actions">
+        <button type="button" class="btn btn--ghost" id="confirm-cancel">Cancel</button>
+        <button type="button" class="btn btn--danger" id="confirm-ok">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite" aria-relevant="additions"></div>
+</body>
+</html>
